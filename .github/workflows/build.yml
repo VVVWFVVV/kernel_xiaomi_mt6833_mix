@@ -388,7 +388,13 @@ jobs:
           grep -q '^CONFIG_LOCALVERSION_AUTO=y' out/.config \
             || { echo "::error::CONFIG_LOCALVERSION_AUTO 未生效，.scmversion 会被静默忽略"; exit 1; }
 
-          echo "-${VERSION}" > .scmversion
+          # UTS_RELEASE 必须用 Android 通用的 -g<sha> 格式。
+          # /proc/version 是编译期常量(linux_banner)，SUSFS 的 spoof_uname 只改 utsname，
+          # 改不到它；把它写成 BakaSU/SUSFS 会在环境检测里直接暴露。
+          # BakaSU/SUSFS 标识仍保留在产物文件名和 KERNEL_VERSION 里。
+          KSHORT="$(git -C . rev-parse --short=10 HEAD 2>/dev/null || echo 0000000000)"
+          echo "-g${KSHORT}" > .scmversion
+          echo "  .scmversion -> -g${KSHORT} (UTS_RELEASE 不再含 BakaSU/SUSFS)"
 
           make -j"$(nproc)" O=out "${MAKE_ARGS[@]}" Image.gz dtbs 2>&1 | tee build.log
 
